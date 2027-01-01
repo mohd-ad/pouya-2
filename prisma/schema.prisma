@@ -1,0 +1,222 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./studio.db"
+}
+
+model User {
+  id          Int            @id @default(autoincrement())
+  login       String         @unique
+  password    String
+  name        String
+  role        String         @default("student")
+  teamId      Int?
+  team        Team?          @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  specialty   String         @default("")
+  visual      Int?
+  narrative   Int?
+  badges      Json           @default("[]")
+  talents     Json           @default("[]")
+  axes        Json           @default("[]")
+  review      String         @default("")
+  work        TeamTask[]
+  sessions    LoginSession[]
+  entries     Entry[]
+  assignments Submission[]
+  files       Media[]
+  notices     Notice[]
+  awards      Award[]
+}
+
+model LoginSession {
+  token   String   @id
+  userId  Int
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expires DateTime
+}
+
+model Team {
+  screeningId String?    @unique
+  id          Int        @id @default(autoincrement())
+  name        String     @unique
+  project     String     @default("")
+  cloud       String     @default("")
+  checked     Json       @default("[]")
+  tasks       TeamTask[]
+  members     User[]
+  entries     Entry[]
+  files       Media[]
+  shots       Shot[]
+  gates       Gate[]
+  notices     Notice[]
+  access      Access[]
+}
+
+model Lesson {
+  shortTitle      String        @default("")
+  scheduledAt     DateTime?
+  privateNote     String        @default("")
+  summary         String        @default("")
+  events          CourseEvent[]
+  number          Int           @id
+  step            Int
+  week            Int
+  title           String
+  header          String
+  sessionType     String
+  output          String
+  gate            Int?          @unique
+  technicalGoals  String
+  worldviewGoals  String
+  rationale       String
+  miniLesson      String?
+  materials       String
+  exercise        String?
+  scheduleHeading String
+  schedule        Json
+  feedback        String
+  assistantNotes  String
+  mode            String        @default("auto")
+  submissions     Submission[]
+  access          Access[]
+  resources       Resource[]
+}
+
+model Access {
+  teamId  Int
+  team    Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  lesson  Int
+  session Lesson @relation(fields: [lesson], references: [number], onDelete: Cascade)
+  mode    String
+
+  @@id([teamId, lesson])
+}
+
+model Resource {
+  kind        String   @default("material")
+  code        String   @id
+  title       String
+  description String
+  fileId      String?
+  url         String   @default("")
+  lessons     Lesson[]
+}
+
+model Gate {
+  teamId  Int
+  team    Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  number  Int
+  status  String
+  note    String   @default("")
+  backup  String   @default("")
+  fileId  String?
+  updated DateTime @updatedAt
+
+  @@id([teamId, number])
+}
+
+model Submission {
+  id      Int      @id @default(autoincrement())
+  userId  Int
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson  Int
+  session Lesson   @relation(fields: [lesson], references: [number], onDelete: Restrict)
+  text    String
+  fileId  String?
+  status  String   @default("pending")
+  grade   Int?
+  xp      Int      @default(0)
+  note    String   @default("")
+  created DateTime @default(now())
+  updated DateTime @updatedAt
+
+  @@unique([userId, lesson])
+}
+
+model Award {
+  id      Int      @id @default(autoincrement())
+  userId  Int
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  xp      Int
+  badge   String
+  reason  String
+  created DateTime @default(now())
+}
+
+model Media {
+  id      String   @id @default(uuid())
+  userId  Int
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId  Int?
+  team    Team?    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  scope   String
+  name    String
+  mime    String
+  bytes   Bytes
+  created DateTime @default(now())
+}
+
+model Entry {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId    Int?
+  team      Team?    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  kind      String
+  data      Json
+  fileId    String?
+  published Boolean  @default(false)
+  created   DateTime @default(now())
+
+  @@index([kind, teamId])
+}
+
+model Shot {
+  teamId      Int
+  team        Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  number      Int
+  description String @default("")
+  type        String @default("")
+  angle       String @default("")
+  seconds     Float  @default(0)
+  owner       Int?
+  status      String @default("صف تولید")
+
+  @@id([teamId, number])
+}
+
+model Notice {
+  id       Int       @id @default(autoincrement())
+  userId   Int?
+  user     User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId   Int?
+  team     Team?     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  text     String
+  deadline DateTime?
+  created  DateTime  @default(now())
+}
+
+model TeamTask {
+  id     Int     @id @default(autoincrement())
+  teamId Int
+  team   Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  owner  Int?
+  member User?   @relation(fields: [owner], references: [id], onDelete: SetNull)
+  title  String
+  done   Boolean @default(false)
+}
+
+model CourseEvent {
+  id      Int      @id @default(autoincrement())
+  title   String
+  kind    String
+  lesson  Int?
+  session Lesson?  @relation(fields: [lesson], references: [number], onDelete: Cascade)
+  at      DateTime
+  note    String   @default("")
+
+  @@index([at])
+}
